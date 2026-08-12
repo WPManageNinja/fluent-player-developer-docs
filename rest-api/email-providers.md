@@ -21,7 +21,7 @@ The controller calls `EmailProviderService::init()` in its constructor (`app/Htt
 
 ## `GET /` — provider settings
 
-Takes no parameters. Returns three keys (`EmailProviderController.php:51-55`):
+Takes no parameters. Returns three keys:
 
 ```json
 {
@@ -31,19 +31,19 @@ Takes no parameters. Returns three keys (`EmailProviderController.php:51-55`):
 }
 ```
 
-`allowed_attachment_types` starts from a fixed list (PDF, image, video, Word, Excel) and is passed through the `fluent_player/email_attachment_allowed_types` filter (`:46-49`).
+`allowed_attachment_types` starts from a fixed list (PDF, image, video, Word, Excel) and is passed through the `fluent_player/email_attachment_allowed_types` filter.
 
 ## `POST /` — save provider settings
 
 | Param | In | Required | Notes |
 |---|---|---|---|
-| `provider` | body | **yes** | Validated `required\|string` (`:69`). Unknown slug → `422 {"message": "Invalid provider"}` (`:84-88`). |
-| `settings` | body | **yes** | Validated `required\|array` (`:70`). |
+| `provider` | body | **yes** | Validated `required\|string`. Unknown slug → `422 {"message": "Invalid provider"}`. |
+| `settings` | body | **yes** | Validated `required\|array`. |
 
-Validation failure → `422 {"message": "Validation failed", "errors": {…}}` (`:73-78`).
-Service-level failure (`WP_Error`) → `400` with that error's message (`:92-96`).
+Validation failure → `422 {"message": "Validation failed", "errors": {…}}`.
+Service-level failure (`WP_Error`) → `400` with that error's message.
 
-Success (`:98-101`):
+Success:
 
 ```json
 { "message": "Settings saved successfully", "settings": { "api_key": "…" } }
@@ -55,22 +55,22 @@ This is a `GET` that can either return JSON metadata **or stream a file download
 
 | Param | Required | Notes |
 |---|---|---|
-| `format` | no | Defaults to `csv`. Validated `nullable\|string\|in:csv,json,ods` (`:114-116`); anything else → `422`. |
-| `download` | no | Parsed with `filter_var(…, FILTER_VALIDATE_BOOLEAN)` (`:131`). Falsy → JSON summary. Truthy → binary download. |
+| `format` | no | Defaults to `csv`. Validated `nullable\|string\|in:csv,json,ods`; anything else → `422`. |
+| `download` | no | Parsed with `filter_var(…, FILTER_VALIDATE_BOOLEAN)`. Falsy → JSON summary. Truthy → binary download. |
 
-**Metadata mode** (`download` falsy) — normal JSON response (`:140-146`):
+**Metadata mode** (`download` falsy) — normal JSON response:
 
 ```json
 { "filename": "fluent-player-emails.csv", "count": 128, "format": "csv" }
 ```
 
-**Download mode** (`download` truthy) — the controller flushes all output buffers, lifts the time limit, sets `Content-Type`, `Content-Disposition: attachment`, no-cache headers and (for `ods`) `Content-Length`, streams the body, then calls `exit` (`:159-193`). Consequences for clients:
+**Download mode** (`download` truthy) — the controller flushes all output buffers, lifts the time limit, sets `Content-Type`, `Content-Disposition: attachment`, no-cache headers and (for `ods`) `Content-Length`, streams the body, then calls `exit`. Consequences for clients:
 
 - The response is **not JSON** and has no envelope. Do not parse it as one.
 - `ods` is written to a temp file, streamed with `readfile()` and the temp file deleted; `json` and `csv` are streamed directly by `EmailProviderService::streamJsonExport()` / `streamCsvExport()`.
 - Because the handler `exit`s, no later filter or shutdown output runs.
 
-Errors before streaming begins still return JSON: `422` on validation failure, `400` when `prepareEmailExport()` or the ODS writer returns a `WP_Error` (`:134-138`, `:152-156`), and `500 {"message": "Failed to export emails"}` on an unhandled exception (`:194-196`).
+Errors before streaming begins still return JSON: `422` on validation failure, `400` when `prepareEmailExport()` or the ODS writer returns a `WP_Error`, and `500 {"message": "Failed to export emails"}` on an unhandled exception.
 
 ## `GET /{provider}/{resource}` — provider resource lookup
 
@@ -78,19 +78,19 @@ Errors before streaming begins still return JSON: `422` on validation failure, `
 |---|---|---|---|
 | `provider` | path | **yes** | Provider slug. |
 | `resource` | path | **yes** | Resource name — `lists`, `tags`, and so on, defined by the provider. |
-| *(any)* | query | no | The **entire query string** is forwarded to the provider as `$params`. Every string value is sanitized recursively with `sanitize_text_field()` first (`:209-214`). |
+| *(any)* | query | no | The **entire query string** is forwarded to the provider as `$params`. Every string value is sanitized recursively with `sanitize_text_field()` first. |
 
-Dispatches to `EmailProviderService::handleProviderAction($provider, $resource, $params)` (`:216`). The response is whatever the provider returns, sent through `sendSuccess()` unwrapped (`:224`) — so the shape is provider-defined, typically an array of `{id, name}` options.
+Dispatches to `EmailProviderService::handleProviderAction($provider, $resource, $params)`. The response is whatever the provider returns, sent through `sendSuccess()` unwrapped — so the shape is provider-defined, typically an array of `{id, name}` options.
 
-Any `WP_Error` from the provider → `422` with that message (`:218-222`). Note this is `422`, not `400`, and an unknown provider or resource surfaces the same way rather than as a `404`.
+Any `WP_Error` from the provider → `422` with that message. Note this is `422`, not `400`, and an unknown provider or resource surfaces the same way rather than as a `404`.
 
 ## `POST /{provider}/validate-field/{field}` — validate one field
 
 | Param | In | Required | Notes |
 |---|---|---|---|
-| `provider` | path | **yes** | Sanitized with `Sanitizer::sanitizeTextField` (`:238`). Unknown → `422 {"message": "Invalid provider"}` (`:249-254`). |
-| `field` | path | **yes** | Sanitized the same way (`:239`). |
-| `<field>` | body | **yes** | **The value is read from a body key named after `{field}` itself**, not from a generic `value` key (`:242`). Missing (`null`) → `422 {"message": "Field value is required"}` (`:243-247`). |
+| `provider` | path | **yes** | Sanitized with `Sanitizer::sanitizeTextField`. Unknown → `422 {"message": "Invalid provider"}`. |
+| `field` | path | **yes** | Sanitized the same way. |
+| `<field>` | body | **yes** | **The value is read from a body key named after `{field}` itself**, not from a generic `value` key. Missing (`null`) → `422 {"message": "Field value is required"}`. |
 
 For example, validating the `api_key` field of `mailchimp`:
 
@@ -99,6 +99,6 @@ POST /wp-json/fluent-player/v2/email-providers/mailchimp/validate-field/api_key
 { "api_key": "abc123-us1" }
 ```
 
-Delegates to `$providerInstance->validateField($field, $value)` (`:256`). A `WP_Error` → `400` with that message (`:258-262`); otherwise the provider's result is returned unwrapped (`:264`).
+Delegates to `$providerInstance->validateField($field, $value)`. A `WP_Error` → `400` with that message; otherwise the provider's result is returned unwrapped.
 
 To register a new provider, see [Build a Custom Email Provider](/extending/custom-email-provider).

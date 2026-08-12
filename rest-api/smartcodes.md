@@ -12,16 +12,12 @@ description: "FluentPlayer REST endpoint for available smartcodes."
 | `GET` | `/` | `SmartcodeController@get` | List the smartcode groups shown in the editor's inserter. |
 
 ::: warning This group uses `MediaPolicy`, not `SettingsPolicy`
-The route group is registered `withPolicy('MediaPolicy')` (`app/Http/Routes/api.php:69`), so the required capability is **`edit_others_posts`**, not `manage_options`. The source comment at `:66-68` explains why:
-
-> Smartcode API Routes — read-only token list consumed by the block editor's shortcode inserter, so it uses the authoring gate (MediaPolicy), not the admin-only settings gate.
-
-An Editor authoring media in the block editor must be able to open the token picker, so this endpoint sits behind the authoring gate like `media`, `presets` and `layer`.
+The route group is registered `withPolicy('MediaPolicy')`, so the required capability is **`edit_others_posts`**, not `manage_options`. This is a read-only token list consumed by the block editor's shortcode inserter — an Editor authoring media must be able to open the token picker, so it sits behind the authoring gate like `media`, `presets` and `layer`.
 :::
 
 ## Response
 
-`SmartcodeController::get()` (`app/Http/Controllers/SmartcodeController.php:12-42`) returns:
+`SmartcodeController::get()` returns:
 
 ```json
 {
@@ -36,15 +32,15 @@ An Editor authoring media in the block editor must be able to open the token pic
 
 | Key | Type | Notes |
 |---|---|---|
-| `has_fluentcrm` | bool | `defined('FLUENTCRM')` (`:16`). |
-| `smartcodes` | array | `array_values()` of the UI group list (`:34`). |
-| `install_url` | string | **Empty when FluentCRM is present**; otherwise a `plugin-install.php` search URL for FluentCRM (`:35`). |
+| `has_fluentcrm` | bool | `defined('FLUENTCRM')`. |
+| `smartcodes` | array | `array_values()` of the UI group list. |
+| `install_url` | string | **Empty when FluentCRM is present**; otherwise a `plugin-install.php` search URL for FluentCRM. |
 
-On any exception: `400 {"message": "Failed to load shortcodes"}` (`:37-41`).
+On any exception: `400 {"message": "Failed to load shortcodes"}`.
 
 ### FluentCRM merge is deliberately partial
 
-When FluentCRM is active and `\FluentCrm\App\Services\Helper` exists, the controller pulls `getGlobalSmartCodes()` and merges **only two groups** — `contact` and `contact_custom_fields` (`:23-27`). CRM's `general` group is excluded on purpose:
+When FluentCRM is active and `\FluentCrm\App\Services\Helper` exists, the controller pulls `getGlobalSmartCodes()` and merges **only two groups** — `contact` and `contact_custom_fields`. CRM's `general` group is excluded on purpose:
 
 > Only contact fields — CRM's "general" group holds the subscription/unsubscribe codes, which we never expose here.
 >

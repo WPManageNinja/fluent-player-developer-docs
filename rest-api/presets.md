@@ -21,7 +21,7 @@ Player presets (skins). The free plugin registers the two read routes; **Pro add
 
 ::: warning Two different capabilities on one prefix
 - **Reads** run under the free `PresetPolicy`, which calls `current_user_can(Helper::authoringCapability())` → `edit_others_posts` (`app/Http/Policies/PresetPolicy.php:21`). Presets are read while authoring media in the block editor, so an Editor can list them.
-- **Writes** run under Pro's own `PresetPolicy`, which requires `manage_options` (Pro `app/Http/Policies/PresetPolicy.php:17`). Group declared at Pro `app/Http/Routes/api.php:149`, routes at `:150-152`.
+- **Writes** run under Pro's own `PresetPolicy`, which requires `manage_options` (Pro `app/Http/Policies/PresetPolicy.php:17`). Group declared at Pro `app/Http/Routes/api.php:149`, routes.
 
 An Editor who can read presets will get a permission error when writing one. Do not infer write access from a successful `GET`.
 :::
@@ -34,7 +34,7 @@ Every other free group wraps success in an envelope (`{"media": …}`, `{"settin
 
 ### `GET /` — list presets
 
-Returns a **bare JSON array**, not an object. `PresetController.php:11-14`:
+Returns a **bare JSON array**, not an object:
 
 ```php
 return array_values(PresetService::all());
@@ -49,13 +49,13 @@ return array_values(PresetService::all());
 
 ### `GET {slug}` — fetch one preset
 
-Returns the **bare preset object** — no wrapper key (`PresetController.php:16-23`):
+Returns the **bare preset object** — no wrapper key:
 
 ```json
 { "slug": "modern", "title": "Modern", "settings": {} }
 ```
 
-Unknown slug → `404 {"message": "Preset not found"}` (`:20`).
+Unknown slug → `404 {"message": "Preset not found"}`.
 
 ::: info Pro write responses
 `POST /`, `PUT {slug}` and `DELETE {slug}` are implemented in `FluentPlayerPro\App\Http\Controllers\PresetController`. Their payloads and response shapes are Pro-owned and are not documented here — see [Pro REST surface](/rest-api/pro#presets-writes).

@@ -1,11 +1,11 @@
 ---
 title: "Reference"
-description: "Source-verified reference for FluentPlayer's shortcodes, blocks, data model, and permissions model."
+description: "Reference for FluentPlayer's shortcodes, blocks, data model, and permissions model."
 ---
 
 # Reference
 
-These pages document the parts of FluentPlayer's developer surface that are **not** hooks and **not** REST endpoints — the embed tags, the block and widget schemas, what the plugin writes to your database, and exactly which capability each route requires. Every claim carries a `file:line` citation against **1.3.0** so you can confirm it against your installed version. Pro-only items are marked **(Pro)**.
+These pages document the parts of FluentPlayer's developer surface that are **not** hooks and **not** REST endpoints — the embed tags, the block and widget schemas, what the plugin writes to your database, and which capability each route requires. Pro-only items are marked **(Pro)**.
 
 | Page | Covers |
 |---|---|
