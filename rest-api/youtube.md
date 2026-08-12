@@ -17,9 +17,9 @@ Admin-only — `SettingsPolicy` requires `manage_options` (`app/Http/Policies/Se
 
 | Param | Required | Notes |
 |---|---|---|
-| `channel_id` | **yes** | Sanitized with `Sanitizer::sanitizeTextField`. Empty → `400 {"success": false, "message": "Channel ID is required"}` (`app/Http/Controllers/YouTubeController.php:27-32`). Must match `/^[a-zA-Z0-9_-]+$/`, else `400 {"success": false, "message": "Invalid channel ID format"}` (`:35-40`). |
+| `channel_id` | **yes** | Sanitized with `Sanitizer::sanitizeTextField`. Empty → `400 {"success": false, "message": "Channel ID is required"}` (`app/Http/Controllers/YouTubeController.php:27-32`). Must match `/^[a-zA-Z0-9_-]+$/`, else `400 {"success": false, "message": "Invalid channel ID format"}`. |
 
-The controller fetches `https://www.youtube.com/channel/{channelId}?hl=en` server-side with a 15-second timeout and extracts the subscriber count from the page HTML (`:61-104`). There is no YouTube Data API key involved.
+The controller fetches `https://www.youtube.com/channel/{channelId}?hl=en` server-side with a 15-second timeout and extracts the subscriber count from the page HTML. There is no YouTube Data API key involved.
 
 Success:
 
@@ -27,9 +27,9 @@ Success:
 { "success": true, "subscriber_count": "12.3K" }
 ```
 
-`subscriber_count` is the **formatted label as YouTube renders it** — it may carry a `K`/`M`/`B` suffix or thousands separators, so treat it as a display string, not a number (`:132-139`).
+`subscriber_count` is the **formatted label as YouTube renders it** — it may carry a `K`/`M`/`B` suffix or thousands separators, so treat it as a display string, not a number.
 
-Failure — connection error, or the count could not be located in the HTML — returns `404` with the underlying message (`:48-51`):
+Failure — connection error, or the count could not be located in the HTML — returns `404` with the underlying message:
 
 ```json
 { "success": false, "message": "Could not retrieve subscriber count" }

@@ -18,7 +18,7 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   appearance: 'dark',
-  srcExclude: ['README.md', 'devdocs.md', '_generated/**'],
+  srcExclude: ['README.md', '_generated/**'],
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }],
   ],

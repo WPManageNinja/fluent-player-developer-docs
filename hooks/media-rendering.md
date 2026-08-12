@@ -7,11 +7,11 @@ description: "The hooks that shape how FluentPlayer builds and outputs the playe
 
 These hooks run while FluentPlayer builds the player: the settings and JS variables passed to the frontend, the resolved defaults, and the final block output.
 
-Most of them are **filters** — always `return` the (possibly modified) first argument. Two on this page are **actions** and must not return anything: `fluent_player/before_render_media` (`app/Services/MediaRenderer.php:175`) and, with Pro active, `fluent_player/before_render_playlist`. Each entry below states its type explicitly; check it before writing the callback.
+Most of them are **filters** — always `return` the (possibly modified) first argument. Two on this page are **actions** and must not return anything: `fluent_player/before_render_media` and, with Pro active, `fluent_player/before_render_playlist`. Each entry below states its type explicitly.
 
 ## `fluent_player/player_settings`
 
-**Type:** filter · **Source:** `app/Services/MediaRenderer.php:191` (also `app/Http/Controllers/MediaController.php:105`, `:367`, `app/Blocks/FluentCommunityMediaBlock.php:796`, and **(Pro)** `fluent-player-pro/app/Hooks/Handlers/PlaylistShortcodeHandler.php:460`)
+**Type:** filter · **Source:** `app/Services/MediaRenderer.php:191`
 
 The widest seam in the render path. It filters the per-media settings array on **every** front-end render, and it runs *before* those settings are handed to `wp_localize_script` — which is exactly why Pro can use it to swap plain source URLs for signed CDN / DRM URLs. If you need to rewrite anything the player JS will see, this is the hook.
 
@@ -39,7 +39,7 @@ The callback receives **one** argument — do not declare a media ID parameter. 
 
 ## `fluent_player/global_vars`
 
-**Type:** filter · **Source:** `app/Services/MediaRenderer.php:339` (also `app/Blocks/FluentCommunityMediaBlock.php:532`)
+**Type:** filter · **Source:** `app/Services/MediaRenderer.php:339`
 
 The only filter over the frontend runtime's **global** JS config object — the settings shared by every player on the page, as opposed to the per-media array filtered by `player_settings`. Use it for site-wide runtime defaults and for anything your own frontend script needs to read off the global object.
 
@@ -117,7 +117,7 @@ Filters the `preload` strategy applied to the player.
 
 | Arg | Type | Description |
 |---|---|---|
-| `$defaultPreload` | `string` | The incoming default, always the literal `'metadata'` (`app/Services/SettingsService.php:478`). |
+| `$defaultPreload` | `string` | The incoming default, always `'metadata'`. |
 | `$mediaSettings` | `array` | Per-media settings. |
 | `$globalSettings` | `array` | Global settings. |
 
@@ -127,16 +127,16 @@ add_filter('fluent_player/default_preload', fn ($v, $m, $g) => 'none', 10, 3);
 ```
 
 ::: warning Only three values survive
-The return value is validated against `['none', 'metadata', 'auto']`; anything else is silently discarded and the default `'metadata'` is used instead (`app/Services/SettingsService.php:483`). There is no warning and no error — a typo just reverts to `metadata`. Note also that returning `'metadata'` is a no-op, since that is already the hardcoded incoming value.
+The return value is validated against `['none', 'metadata', 'auto']`; anything else is silently discarded and `'metadata'` is used instead. There is no warning and no error — a typo just reverts to `metadata`.
 :::
 
 ## The locked-media hooks live on another page
 
-`fluent_player/media_locked_message` and `fluent_player/media_locked_html` also fire from `MediaRenderer`, but they belong to the gating surface — see [Access & Gating](/hooks/access-gating). Note in particular that `media_locked_message` is dispatched from **two** call sites with different second arguments (`app/Services/MediaRenderer.php:329` passes a literal `0`; `:359` passes the real `$mediaId`), which is a trap for any callback that branches on the ID. That page documents the guard.
+`fluent_player/media_locked_message` and `fluent_player/media_locked_html` also fire from `MediaRenderer`, but they belong to the gating surface — see [Access & Gating](/hooks/access-gating). Note in particular that `media_locked_message` is dispatched from **two** call sites with different second arguments, which is a trap for any callback that branches on the ID.
 
 ## Other media-rendering hooks
 
-Verified names, types, and arg counts (see the [full reference](/hooks/reference#media-rendering) for source lines; read the call site to name the args):
+See the [full reference](/hooks/reference#media-rendering) for source lines.
 
 | Hook | Type | Callback args |
 |---|---|---|

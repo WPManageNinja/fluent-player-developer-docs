@@ -7,7 +7,7 @@ description: "FluentPlayer REST endpoints for interactive-layer forms and previe
 
 **Prefix:** `layer` · **Policy:** `LayerPolicy` (requires `edit_others_posts`) · **Controller:** `LayerController` · **Source:** `app/Http/Routes/api.php:60`
 
-Fetch forms and render previews for interactive layers (form, shortcode). `LayerPolicy` calls `current_user_can(Helper::authoringCapability())` — `edit_others_posts` by default, filterable via `fluent_player/authoring_capability` (`app/Http/Policies/LayerPolicy.php:21`). The policy comment reads *"Layer authoring (block editor). Editors/Authors, not admin-only."* (`:20`).
+Fetch forms and render previews for interactive layers (form, shortcode). `LayerPolicy` calls `current_user_can(Helper::authoringCapability())` — `edit_others_posts` by default, filterable via `fluent_player/authoring_capability` (`app/Http/Policies/LayerPolicy.php:21`). The policy comment reads *"Layer authoring (block editor). Editors/Authors, not admin-only."*.
 
 | Method | Path | Handler | Purpose |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Success:
 | `type` | query | **yes** | Form plugin key. |
 | `form_id` | query | **yes** | Integer form id. |
 
-Both are read at `LayerController.php:40-42` and validated inside `LayerService::getFormsPreview()`, which throws *"Form type and form ID are required"* when either is missing or `0`. The controller converts any failure to `400 {"message": "Failed to load form preview"}` (`:44-46`).
+Both are read at `LayerController.php:40-42` and validated inside `LayerService::getFormsPreview()`, which throws *"Form type and form ID are required"* when either is missing or `0`. The controller converts any failure to `400 {"message": "Failed to load form preview"}`.
 
 Success:
 
@@ -60,7 +60,7 @@ Conversational Fluent Forms render an explanatory notice instead of the form bod
 |---|---|---|---|
 | `shortcode` | query | **yes** | The raw shortcode string to render. |
 
-Read at `LayerController.php:59-60`. Failures return `400 {"message": "Failed to load shortcode preview"}` (`:62-64`).
+Read at `LayerController.php:59-60`. Failures return `400 {"message": "Failed to load shortcode preview"}`.
 
 Success:
 

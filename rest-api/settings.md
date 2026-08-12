@@ -31,14 +31,14 @@ Read and write the global settings payload. This is a site-configuration surface
 
 There is **no `storage` section** — CDN/storage credentials live under [Integrations](/rest-api/integrations), not here.
 
-Three legacy keys are stripped on read, so they never appear in the response even if an older install still stores them (`SettingsService.php:96-117`):
+Three legacy keys are stripped on read, so they never appear in the response even if an older install still stores them:
 
 - `general.custom_js` — feature removed
 - `general.brand_color` — superseded by `branding.brand_color`
 - `performance.dynamic_load_js` — feature removed
 - the top-level `email_capture` and `presets` sections — superseded by per-preset `email_capture` and the separate `fluent_player_presets` option
 
-One legacy value is *migrated* rather than stripped: an empty `general.default_preset` falls back to `presets.default_preset` before the `presets` section is dropped (`:87-94`).
+One legacy value is *migrated* rather than stripped: an empty `general.default_preset` falls back to `presets.default_preset` before the `presets` section is dropped.
 
 ## Request/response shapes
 
@@ -58,11 +58,11 @@ One legacy value is *migrated* rather than stripped: an empty `general.default_p
 }
 ```
 
-On failure: `400 {"message": "Failed to load settings. Please try again."}` (`SettingsController.php:23-27`).
+On failure: `400 {"message": "Failed to load settings. Please try again."}`.
 
 ### `PUT /` — update settings
 
-Send the settings object under a `settings` key. The controller reads `$request->get('settings', [])`, saves via `SettingsService::saveSettings()`, and returns the persisted result (`SettingsController.php:37-54`).
+Send the settings object under a `settings` key. The controller reads `$request->get('settings', [])`, saves via `SettingsService::saveSettings()`, and returns the persisted result.
 
 ```json
 // request body
@@ -72,17 +72,17 @@ Send the settings object under a `settings` key. The controller reads `$request-
 { "message": "Settings updated successfully", "settings": { "general": { "default_preset": "modern" } } }
 ```
 
-On failure: `400 {"message": "Failed to update settings. Please try again."}` (`:49-53`).
+On failure: `400 {"message": "Failed to update settings. Please try again."}`.
 
 ### `POST /reset` — reset to defaults
 
-Calls `SettingsService::resetSettings()` and returns the reset payload (`SettingsController.php:60-74`):
+Calls `SettingsService::resetSettings()` and returns the reset payload:
 
 ```json
 { "message": "Settings have been reset to defaults", "settings": { } }
 ```
 
-On failure: `400 {"message": "Failed to reset settings. Please try again."}` (`:69-73`).
+On failure: `400 {"message": "Failed to reset settings. Please try again."}`.
 
 ::: tip
 Individual sections are filterable server-side via `fluent_player/settings_section/{$section}` (`app/Services/SettingsService.php:141`). Pro uses it for `subtitle_service` (`fluent-player-pro/app/Hooks/filters.php:157-158`). See the [full hooks reference](/hooks/reference).

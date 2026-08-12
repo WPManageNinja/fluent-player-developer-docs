@@ -17,7 +17,7 @@ Filters the resolved source overrides before they are applied, at the end of `Dy
 
 ### The override keys
 
-The array is built at `DynamicMediaSourceResolver.php:185-189` and documented on the `resolve()` docblock at `:166`. It has exactly three keys:
+The array has exactly three keys:
 
 | Key | Type | Description |
 |---|---|---|
@@ -49,7 +49,7 @@ add_filter('fluent_player/dynamic_source_overrides', function ($overrides, $url,
 
 ### Return semantics
 
-Listeners **may return `null` to discard the default entirely** (`DynamicMediaSourceResolver.php:191-194`). The caller treats `null` as "no override" and falls back to the media's saved source — so `null` is the way to abandon dynamic resolution, not a way to blank the player.
+Listeners **may return `null` to discard the default entirely**. The caller treats `null` as "no override" and falls back to the media's saved source — so `null` is the way to abandon dynamic resolution, not a way to blank the player.
 
 ```php
 add_filter('fluent_player/dynamic_source_overrides', function ($overrides, $url) {
@@ -62,13 +62,13 @@ add_filter('fluent_player/dynamic_source_overrides', function ($overrides, $url)
 }, 10, 2);
 ```
 
-`resolve()` also returns `null` before ever reaching the filter when the URL is empty or is not `http`/`https` (`:171-173`, via `isPlayableUrl()` at `:230-239`, which requires a parseable host **and** an `http`/`https` scheme). Protocol-relative, `data:` and `file:` URLs are rejected.
+Resolution also returns `null` before ever reaching the filter when the URL is empty or is not `http`/`https` — a parseable host and an `http`/`https` scheme are both required. Protocol-relative, `data:` and `file:` URLs are rejected.
 
 ## `fluent_player/dynamic_source_meta_key_allowed`
 
 **Type:** filter · **Source:** `app/Services/DynamicMediaSourceResolver.php:211`
 
-The **only** way to read an underscore-prefixed meta key as a dynamic source. WordPress treats leading-underscore keys (`_thumbnail_id`, `_edit_lock`, …) as protected, so `pickUrl()` refuses them unless this filter opts the key in (`:208-213`).
+The **only** way to read an underscore-prefixed meta key as a dynamic source. WordPress treats leading-underscore keys (`_thumbnail_id`, `_edit_lock`, …) as protected, so the resolver refuses them unless this filter opts the key in.
 
 | Arg | Type | Description |
 |---|---|---|
@@ -87,8 +87,8 @@ add_filter('fluent_player/dynamic_source_meta_key_allowed', function ($allowed, 
 ```
 
 ::: warning Two further constraints apply, filter or not
-1. The meta key is rejected outright — before this filter runs — unless it matches `/^[A-Za-z0-9_.:\/\-]+$/` (`:205-207`). Keys with spaces or other punctuation resolve to an empty source.
-2. The resolved meta **value** must be scalar (`:223-225`). An array or object value yields an empty source, so serialized/repeater meta will not work directly.
+1. The meta key is rejected outright — before this filter runs — unless it matches `/^[A-Za-z0-9_.:\/\-]+$/`. Keys with spaces or other punctuation resolve to an empty source.
+2. The resolved meta **value** must be scalar. An array or object value yields an empty source, so serialized/repeater meta will not work directly.
 :::
 
 ## `fluent_player/dynamic_source_post_id`
@@ -113,31 +113,17 @@ add_filter('fluent_player/dynamic_source_post_id', function ($postId, $sourceMet
 
 **Type:** filter · **Source:** `app/Services/MediaRenderer.php:335`
 
-::: tip This one is analytics, not source resolution
-Despite being grouped here historically, this filter has nothing to do with `DynamicMediaSourceResolver`. It is read once while building the globally-localized player settings (`app/Services/MediaRenderer.php:335`), and the [hook reference](/hooks/reference#analytics-progression) files it under Analytics & progression.
-:::
-
 ::: danger "External tracked" means the beacon **skips** these media
-The name reads like an opt-*in* to tracking. It is the opposite: listing a media ID here **turns FluentPlayer's own analytics beacon off** for that media, because you are declaring that something else already records the watch. The in-source comment is unambiguous (`app/Services/MediaRenderer.php:331-333`):
+The name reads like an opt-*in* to tracking. It is the opposite: listing a media ID here **turns FluentPlayer's own analytics beacon off** for that media, because you are declaring that something else already records the watch. Read it as *"tracked externally — hands off"*. It has nothing to do with where the media file is hosted.
 
-> Media whose watch analytics are recorded by another flow (e.g. an LMS progression tracker) so the frontend analytics beacon skips them and the same watch is never counted as two visits. LMS-agnostic seam.
-
-Read it as *"tracked externally — hands off"*, not *"track this externally-hosted media"*. It has nothing to do with where the media file is hosted.
-
-So: adding an ID **removes** its plays from FluentPlayer's own analytics. If you add IDs expecting more tracking, you will silently lose their visit rows instead. Only add a media ID when another flow — an LMS progression tracker hooking [`watch_recorded`](/hooks/progression#fluent-player-watch-recorded), or your own beacon — is definitely recording that same watch.
+If you add IDs expecting more tracking, you will silently lose their visit rows instead. Only add a media ID when another flow — an LMS progression tracker hooking [`watch_recorded`](/hooks/progression#fluent-player-watch-recorded), or your own beacon — is definitely recording that same watch.
 :::
 
 | Arg | Type | Description |
 |---|---|---|
 | `$mediaIds` | `array` | Default `[]`. Must be a **list of integer media IDs** — the media to exclude from the frontend analytics beacon. |
 
-The return value is coerced at `app/Services/MediaRenderer.php:336`:
-
-```php
-array_values(array_unique(array_map('absint', (array) $externalTracked)))
-```
-
-so a non-numeric entry (a URL, a slug, an object) collapses to `0` rather than being dropped — and a `0` in the list will not match any media. Return integers.
+The return value is passed through `absint()`, so a non-numeric entry (a URL, a slug, an object) collapses to `0` rather than being dropped — and a `0` in the list will not match any media. Return integers.
 
 ```php
 // Our LMS records these two lessons' watch time itself, so suppress

@@ -17,7 +17,7 @@ These are task-oriented guides for building on FluentPlayer's extension points. 
 | Progression / completion *(curating)* | `app/Services/Progression/*` | `watch_recorded` + mirrored evaluator |
 
 ::: warning Dynamic media sources are not a class you extend
-`app/Services/DynamicMediaSourceResolver.php:17` is a plain class with only `private static` and `public static` methods. There is no base class, no registry, and no instance to swap in. You change its behavior exclusively through the three filters above (`:194`, `:211`, `:217`).
+`app/Services/DynamicMediaSourceResolver.php:17` is a plain class with only `private static` and `public static` methods. There is no base class, no registry, and no instance to swap in. You change its behavior exclusively through the three filters above.
 :::
 
 ## Do not generalize one guide to another

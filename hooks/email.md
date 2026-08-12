@@ -19,7 +19,7 @@ The pipeline runs across three classes:
 
 The sanctioned seam for taking over a submission. Fires after the raw data is read and validated, before any settings resolution, rate limiting, provider dispatch or DB write.
 
-**Return anything other than `null` to short-circuit the entire submission** — the handler immediately `wp_send_json_success()`es your value and returns (`:77-81`). Nothing is stored and no provider is called.
+**Return anything other than `null` to short-circuit the entire submission** — the handler immediately `wp_send_json_success()`es your value and returns. Nothing is stored and no provider is called.
 
 | Arg | Type | Description |
 |---|---|---|
@@ -43,21 +43,21 @@ add_filter('fluent_player/pre_process_email_submit', function ($result, $data) {
 **Type:** filter · **Source:** `app/Hooks/Handlers/EmailCollectionHandler.php:103`
 
 ::: danger This is not a provider registry
-Despite the name, this filter does **not** register providers. It filters the **per-layer / per-preset configured provider list** — `Arr::get($settings, 'email_capture.providers', [])` (`EmailCollectionHandler.php:101`) — for one submission only.
+Despite the name, this filter does **not** register providers. It filters the **per-layer / per-preset configured provider list** for one submission only.
 
-Appending a provider *object* (or a class name) here does nothing: the consumer loop calls `Arr::isTrue($provider, 'enabled')` on every element (`app/Services/EmailCollectionService.php:319`), which is false for anything that is not an array with a truthy `enabled` key, and the entry is silently skipped.
+Appending a provider *object* (or a class name) here does nothing: the consumer loop tests each element for a truthy `enabled` key, so anything that is not an array is silently skipped.
 
-To register a provider, call `EmailProviderService::registerProvider()` (`app/Services/EmailProviderService.php:42`) inside the [`fluent_player/register_email_providers`](/hooks/actions#fluent-player-register-email-providers) action. See [Build a Custom Email Provider](/extending/custom-email-provider).
+To register a provider, call `EmailProviderService::registerProvider()` inside the [`fluent_player/register_email_providers`](/hooks/actions#fluent-player-register-email-providers) action. See [Build a Custom Email Provider](/extending/custom-email-provider).
 :::
 
 ### Element shape
 
-Each element of `$providers` is an array (consumer loop: `app/Services/EmailCollectionService.php:318-337`):
+Each element of `$providers` is an array:
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | `bool` | Read via `Arr::isTrue()`. Falsy → the element is skipped entirely. |
-| `type` | `string` | The registered provider key. The special value `'email'` means a **wp_mail notification**, not a registered provider (`EmailCollectionService.php:51-53`). |
+| `type` | `string` | The registered provider key. The special value `'email'` means a **wp_mail notification**, not a registered provider. |
 | `config` | `array` | Per-layer configuration handed to the provider (list ID, tags, custom fields…). Defaults to `[]`. |
 
 | Arg | Type | Description |
@@ -122,7 +122,7 @@ add_filter('fluent_player/provider_config', function ($config, $type, $email, $d
 | `fluent_player/email_submission_rate_limit_max_attempts` | filter | `app/Hooks/Handlers/EmailCollectionHandler.php:342` | Default `3`. 2 args (`$max`, `$data`). Guests only. |
 | `fluent_player/email_submission_rate_limit_window` | filter | `app/Hooks/Handlers/EmailCollectionHandler.php:347` | Default `5 * MINUTE_IN_SECONDS`. 2 args (`$window`, `$data`). Guests only. |
 
-Both rate-limit filters are wrapped in `absint()`, and returning `0` (or anything below `1`) for either **disables guest rate limiting entirely** (`EmailCollectionHandler.php:353-355`).
+Both rate-limit filters are wrapped in `absint()`, and returning `0` (or anything below `1`) for either **disables guest rate limiting entirely**.
 
 ```php
 add_filter('fluent_player/validate_email_submission', function ($result, $data) {
@@ -162,7 +162,7 @@ These fire only for the `'email'` provider type (the wp_mail notification).
 | `fluent_player/email_export_columns` | filter | `app/Services/EmailProviderService.php:305` | Columns for the captured-email export. Default `['email', 'media_id', 'preset_slug', 'created_at']`. 1 arg. |
 
 ::: warning `email_export_columns` output is intersected, not trusted
-Your return value is run through `array_intersect()` against `EmailProviderService::ALLOWED_EXPORT_COLUMNS` (`app/Services/EmailProviderService.php:268-272`, applied at `:309`) to prevent SQL injection. Any column not in that constant is **silently dropped**, and if nothing survives the export falls back to `['email', 'created_at']` (`:311-313`).
+Your return value is intersected against an allow-list to prevent SQL injection. Any column outside it is **silently dropped**, and if nothing survives the export falls back to `['email', 'created_at']`.
 
 The allowed set is: `id`, `email`, `media_id`, `preset_slug`, `layer_id`, `video_time`, `ip_address`, `browser`, `device`, `user_id`, `meta`, `created_at`, `updated_at`.
 :::

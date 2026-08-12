@@ -42,7 +42,7 @@ Despite the name, `GET /metadata` does **not** return counts or filters for the 
 | `GET` | `/playlist-page-builder-preview` | `playlistPageBuilderPreview` | Rendered playlist HTML for a playlist id. **Requires Pro.** |
 
 ::: danger `/playlist-page-builder-preview` fails silently without Pro
-The playlist block lives in Pro. Without Pro this route still returns **HTTP 200** with `{"html": ""}` — an empty success, not an error. Detect it by checking for an empty `html` string, not by checking the status code. Source: `app/Http/Controllers/MediaController.php:69-73` (docblock: *"The block lives in Pro; without Pro this is empty."*) and `:81-83` (the unconditional `sendSuccess`).
+The playlist block lives in Pro. Without Pro this route still returns **HTTP 200** with `{"html": ""}` — an empty success, not an error. Detect it by checking for an empty `html` string, not by checking the status code.
 :::
 
 ## Tags **(Pro)**
@@ -63,7 +63,7 @@ HTTP 403
 { "message": "Tags are a Pro feature" }
 ```
 
-(`MediaController.php:420-423`.) An older Pro build that does not register the filter is still supported via a legacy direct call into `FluentPlayerPro\App\Http\Controllers\TagController` (`:398-418`).
+(`MediaController.php:420-423`.) An older Pro build that does not register the filter is still supported via a legacy direct call into `FluentPlayerPro\App\Http\Controllers\TagController`.
 
 ## Pro extensions on the `media` prefix
 
@@ -144,11 +144,11 @@ Do not assume only `data` / `total` / `per_page` / `current_page` exist — `lin
 
 | Param | Required | Notes |
 |---|---|---|
-| `url` | **yes** | Missing/empty → `400 {"message": "URL is required"}` (`:484-487`). Rejected by `esc_url_raw()` → `400 {"message": "Invalid URL"}` (`:488-491`). |
+| `url` | **yes** | Missing/empty → `400 {"message": "URL is required"}`. Rejected by `esc_url_raw()` → `400 {"message": "Invalid URL"}`. |
 
-YouTube variants are normalized before lookup (`:492-494`): `m.youtube.com` and `music.youtube.com` become `www.youtube.com`, and `/live/<id>` / `/shorts/<id>` become `/watch?v=<id>`.
+YouTube variants are normalized before lookup: `m.youtube.com` and `music.youtube.com` become `www.youtube.com`, and `/live/<id>` / `/shorts/<id>` become `/watch?v=<id>`.
 
-Resolution order: WordPress oEmbed (with discovery disabled) → a YouTube fallback built from the extracted video id → local-attachment lookup for same-site upload URLs → local classification for any other playable URL. Arbitrary hosts are **never** fetched, keeping the SSRF surface at zero (`:523-524`).
+Resolution order: WordPress oEmbed (with discovery disabled) → a YouTube fallback built from the extracted video id → local-attachment lookup for same-site upload URLs → local classification for any other playable URL. Arbitrary hosts are **never** fetched, keeping the SSRF surface at zero.
 
 ```json
 {
@@ -163,21 +163,21 @@ Resolution order: WordPress oEmbed (with discovery disabled) → a YouTube fallb
 }
 ```
 
-Unresolvable → `404 {"message": "Could not fetch metadata for this URL"}` (`:560`).
+Unresolvable → `404 {"message": "Could not fetch metadata for this URL"}`.
 
 ### `GET /page-builder-preview` — rendered player HTML
 
 | Param | Required | Notes |
 |---|---|---|
-| `media_id` | **yes** | Cast with `(int)`; falsy → `400 {"message": "A media id is required."}` (`MediaController.php:57-60`). |
+| `media_id` | **yes** | Cast with `(int)`; falsy → `400 {"message": "A media id is required."}`. |
 
-Returns `{"html": "<self-contained player markup>"}`. The markup is self-contained because a REST response never prints the enqueued/localized player scripts (`:62-66`).
+Returns `{"html": "<self-contained player markup>"}`. The markup is self-contained because a REST response never prints the enqueued/localized player scripts.
 
 ### `GET /playlist-page-builder-preview` — rendered playlist HTML **(Pro)**
 
 | Param | Required | Notes |
 |---|---|---|
-| `playlist_id` | **yes** | Cast with `(int)`; falsy → `400 {"message": "A playlist id is required."}` (`MediaController.php:76-79`). |
+| `playlist_id` | **yes** | Cast with `(int)`; falsy → `400 {"message": "A playlist id is required."}`. |
 
 With a valid id but no Pro, returns `200 {"html": ""}` — see the warning above.
 
@@ -198,23 +198,23 @@ With a valid id but no Pro, returns `200 {"html": ""}` — see the warning above
 }
 ```
 
-Not found → `404 {"message": "Media not found"}` (`:91`).
+Not found → `404 {"message": "Media not found"}`.
 
-The response is decorated beyond the stored row (`:95-102`):
+The response is decorated beyond the stored row:
 
 - `view_url` — `get_permalink($id)`
 - `post_content` — read with `get_post_field()`
 - `tags` — term names from the `flp_media_tag` taxonomy, or `[]` when that taxonomy is not registered
 
 ::: warning `settings.src` may be a short-lived signed URL
-Before responding, `settings` is passed through the `fluent_player/player_settings` filter (`:105`), which applies signed CDN / DRM URLs so the block-editor preview can play immediately. The `src` you get back is therefore **not necessarily the stored value**, and it can expire. Do not cache this response as if it were the persisted record.
+Before responding, `settings` is passed through the `fluent_player/player_settings` filter, which applies signed CDN / DRM URLs so the block-editor preview can play immediately. The `src` you get back is therefore **not necessarily the stored value**, and it can expire. Do not cache this response as if it were the persisted record.
 :::
 
-The same decoration runs on create and update via `prepareResponseMedia()` (`:355-370`), so those responses carry the same caveat.
+The same decoration runs on create and update via `prepareResponseMedia()`, so those responses carry the same caveat.
 
 ### `POST /` — create media
 
-Send the media payload as the request body; `settings` may be an array or a JSON string. Validation rules live in `prepareMedia()` (`MediaController.php:205-226`): `settings.preset_slug`, `settings.src` (must be a URL) and `settings.provider` are required, and `settings.attachment_id` is required when the provider is `wordpress`.
+Send the media payload as the request body; `settings` may be an array or a JSON string. Validation rules live in `prepareMedia()`: `settings.preset_slug`, `settings.src` (must be a URL) and `settings.provider` are required, and `settings.attachment_id` is required when the provider is `wordpress`.
 
 ```json
 {
@@ -224,9 +224,9 @@ Send the media payload as the request body; `settings` may be an array or a JSON
 }
 ```
 
-Validation failures return the validator's error bag; any other exception returns `{"message": "Failed to save media"}` (`:119-126`).
+Validation failures return the validator's error bag; any other exception returns `{"message": "Failed to save media"}`.
 
-Creating fires the [`fluent_player/after_save_media`](/hooks/actions#fluent-player-after-save-media) action (`:116`).
+Creating fires the [`fluent_player/after_save_media`](/hooks/actions#fluent-player-after-save-media) action.
 
 ### `PUT {id}` — update media
 
@@ -242,11 +242,11 @@ Same payload shape as create, targeting the media in the path.
 
 `MediaController.php:147`. Three behaviours worth knowing:
 
-1. **The route `{id}` overrides any `id` in the body.** The controller sets `$payload['id'] = absint($id)` before validation (`:140`), with an explicit note at `:137-139`: request payloads may already contain merged route params, and a custom client could send a conflicting body id.
-2. **`fluent_player/after_save_media` fires on update too** (`:145`), not only on create — same hook, with the normalized payload as its second argument.
-3. **Omitting `settings.post_status` preserves the current status** instead of defaulting to `draft`, so a visibility change made in the WordPress editor is not clobbered (`:287-298`).
+1. **The route `{id}` overrides any `id` in the body.** The controller sets `$payload['id'] = absint($id)` before validation, with an explicit note: request payloads may already contain merged route params, and a custom client could send a conflicting body id.
+2. **`fluent_player/after_save_media` fires on update too**, not only on create — same hook, with the normalized payload as its second argument.
+3. **Omitting `settings.post_status` preserves the current status** instead of defaulting to `draft`, so a visibility change made in the WordPress editor is not clobbered.
 
-Failures mirror create, with `{"message": "Failed to update media"}` (`:151-155`).
+Failures mirror create, with `{"message": "Failed to update media"}`.
 
 ### `POST /do-bulk-action` — bulk operations
 
@@ -256,17 +256,17 @@ Handled by `MediaService::manageBulkActions()` (`app/Services/MediaService.php:3
 |---|---|---|
 | `action` | **yes** | One of `trash`, `restore`, `delete_permanently`, `change_status`, `add_tags`, `remove_tags`, `add_to_playlist`. |
 | `media_ids` | **yes** | Array of media IDs. |
-| `status` | only for `change_status` | One of `publish`, `private`, `draft` (`MediaService.php:373`). |
+| `status` | only for `change_status` | One of `publish`, `private`, `draft`. |
 
-Error responses — all `WP_Error`, mapped to the status carried in their error data by `MediaController::handleBulkActions()` (`:464-474`):
+Error responses — all `WP_Error`, mapped to the status carried in their error data by `MediaController::handleBulkActions()`:
 
 | Status | Code | When |
 |---|---|---|
-| `422` | `fp_bulk_empty` | `media_ids` is empty after sanitization (`MediaService.php:387-389`). |
+| `422` | `fp_bulk_empty` | `media_ids` is empty after sanitization. |
 | `422` | `fp_bulk_too_many` | More than `BulkActionHelper::MAX` (**200**) ids — constant at `app/Helpers/BulkActionHelper.php:16`, check at `MediaService.php:391-398`. |
-| `422` | `fp_bulk_invalid_status` | `change_status` with a status outside the whitelist (`:407-413`). |
-| `422` | `fp_bulk_invalid_action` | Unrecognised `action` (`:424`). |
-| `403` | `fp_bulk_pro_only` | `add_tags` / `remove_tags` / `add_to_playlist` with no Pro handler on the `fluent_player/media_bulk_action` filter (`:416-422`). |
+| `422` | `fp_bulk_invalid_status` | `change_status` with a status outside the whitelist. |
+| `422` | `fp_bulk_invalid_action` | Unrecognised `action`. |
+| `403` | `fp_bulk_pro_only` | `add_tags` / `remove_tags` / `add_to_playlist` with no Pro handler on the `fluent_player/media_bulk_action` filter. |
 
 Success shape — `BulkActionHelper::format()` (`app/Helpers/BulkActionHelper.php:90-104`):
 
@@ -283,7 +283,3 @@ Success shape — `BulkActionHelper::format()` (`app/Helpers/BulkActionHelper.ph
 ```
 
 Rows of the wrong post type, already-trashed rows (for `trash` / `change_status`) and non-trashed rows (for `restore`) are skipped rather than erroring — they land in `failed_ids`.
-
-::: tip Regenerating these tables
-Method + path + handler rows are verified against `app/Http/Routes/api.php` in both source repos via `npm run extract:routes`, which scans `fluent-player-dev` and `fluent-player-pro` by default.
-:::

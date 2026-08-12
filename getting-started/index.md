@@ -26,23 +26,19 @@ This site documents the **developer surface** of FluentPlayer: the WordPress hoo
 
 ## Requirements
 
-Verified against the plugin headers and `readme.txt` at **1.3.0**:
-
 | | Free | Pro |
 |---|---|---|
 | Plugin folder / slug | `fluent-player` | `fluent-player-pro` |
-| Version | 1.3.0 (`fluent-player.php:6`) | 1.3.0 |
-| **PHP** | **7.4** (`readme.txt:6`) | **7.4** |
-| WordPress | 6.4 or later, tested to 7.0 | 5.0 or later, tested to 6.9 |
-| Text domain | `fluent-player` (`fluent-player.php:10`) | **`fluent-player-pro`** (`fluent-player-pro/fluent-player-pro.php:13`) |
+| Version | 1.3.0 | 1.3.0 |
+| **PHP** | **7.4** | **7.4** |
+| WordPress | 6.4 or later | 5.0 or later |
+| Text domain | `fluent-player` | `fluent-player-pro` |
 
 ::: danger PHP 7.4 is the floor — write to it
-`Requires PHP: 7.4` means your callbacks run on PHP 7.4 installs. `str_ends_with()`, `str_contains()`, `str_starts_with()`, `match`, enums, constructor promotion, and named arguments are all PHP 8.0+ and cause a **fatal error**, not a warning. In a filter attached to an AJAX handler that fatal is the whole request. Every snippet on this site is 7.4-safe; keep yours the same.
+Your callbacks run on PHP 7.4 installs. `str_contains()`, `str_starts_with()`, `str_ends_with()`, `match`, enums, constructor promotion, and named arguments are all PHP 8.0+ and cause a **fatal error**, not a warning. In a filter attached to an AJAX handler, that fatal is the whole request. Every snippet on this site is 7.4-safe; keep yours the same.
 :::
 
 ## Detecting Pro
-
-`FluentPlayer\App\Helpers\Helper::hasPro()` is the canonical check (`app/Helpers/Helper.php:1093-1096`). It returns `defined('FLUENT_PLAYER_PRO_VERSION')`, so the bare `defined()` call is equivalent and works even before FluentPlayer's own classes are autoloaded.
 
 ```php
 if (defined('FLUENT_PLAYER_PRO_VERSION')) {
@@ -50,27 +46,26 @@ if (defined('FLUENT_PLAYER_PRO_VERSION')) {
 }
 ```
 
-::: warning `defined()` means Pro's file loaded — not that Pro booted
-The free plugin defines `FLUENT_PLAYER_MIN_PRO_VERSION` = `1.0.7` (`fluent-player.php:23`), but **nothing is gated by it**. Its only consumer is an `admin_notices` callback (`app/Hooks/actions.php:43-59`) that prints "Your FluentPlayer Pro is outdated" to users with `activate_plugins`. An older Pro still loads and still registers everything.
+`FluentPlayer\App\Helpers\Helper::hasPro()` is the canonical wrapper (`app/Helpers/Helper.php:1093`) and returns the same thing. The bare `defined()` call works even before FluentPlayer's classes are autoloaded.
 
-The enforced gate runs the other way. Pro declares `FLUENT_PLAYER_PRO_MIN_CORE_VERSION` = `1.0.9` (`fluent-player-pro/fluent-player-pro.php:22`) and, inside its `fluent_player/loaded` listener, `return`s **before** `new Application(...)` when the free version is below it (`fluent-player-pro/boot/app.php:14-19`). In that state `FLUENT_PLAYER_PRO_VERSION` is defined — the constant is set at `fluent-player-pro.php:20`, before the boot closure runs — yet no Pro route, hook, block, or integration exists.
+::: warning `defined()` means Pro loaded — not that Pro booted
+Pro refuses to boot if the free plugin is older than `FLUENT_PLAYER_PRO_MIN_CORE_VERSION` (`1.0.9`). In that state `FLUENT_PLAYER_PRO_VERSION` is still defined, but no Pro route, hook, block, or integration exists.
 
-So if you depend on a specific Pro hook, compare `FLUENT_PLAYER_PRO_VERSION` explicitly, or feature-detect the thing you actually need (`has_filter()`, `class_exists()`), rather than treating `defined()` as proof Pro is running.
+If you depend on a specific Pro hook, compare `FLUENT_PLAYER_PRO_VERSION` explicitly, or feature-detect what you actually need with `has_filter()` / `class_exists()`.
 :::
 
-The same flag reaches the browser as `window.fluent_player.has_pro` (`app/Services/MediaRenderer.php:310`) and the block editor as `window.fluentPlayerBlockVars.hasPro`.
+The same flag reaches the browser as `window.fluent_player.has_pro` and the block editor as `window.fluentPlayerBlockVars.hasPro`.
 
-## Conventions used across these docs
+## Conventions
 
-- PHP hooks use the **`fluent_player/`** prefix (`config/app.php:9`). Pro adds most of its hooks under the same prefix; only three use `fluent_player_pro/` — `generate_storyboard`, `license_key`, and `storyboard_asset_allowed_hosts`.
-- The **text domains differ between the two plugins**: `fluent-player` in free (`config/app.php:8`), `fluent-player-pro` in Pro. See [i18n and text domains](/getting-started/architecture#i18n-and-text-domains).
-- Namespaces are **`FluentPlayer\App\...`** (the plugin is built on WPFluent).
-- The REST namespace is **`fluent-player/v2`** — every endpoint lives under `/wp-json/fluent-player/v2/` (`config/app.php:10-11`).
-- Code examples are runnable, minimal, and PHP 7.4-safe. Signatures are verified against the plugin source; the file and line are cited so you can read the call site yourself.
-- Anything marked **(Pro)** ships in the separate FluentPlayer Pro plugin, not the free build. The marker is used in the [Full Hooks Reference](/hooks/reference) Edition column, on the [Pro REST routes](/rest-api/pro) page, and inline on any free page that mentions a Pro-gated feature.
+- PHP hooks use the **`fluent_player/`** prefix. Pro adds most of its hooks under the same prefix; only three use `fluent_player_pro/` — `generate_storyboard`, `license_key`, and `storyboard_asset_allowed_hosts`.
+- The **text domains differ between the two plugins**: `fluent-player` in free, `fluent-player-pro` in Pro. See [i18n and text domains](/getting-started/architecture#i18n-and-text-domains).
+- Namespaces are **`FluentPlayer\App\...`** — the plugin is built on WPFluent.
+- The REST namespace is **`fluent-player/v2`**; every endpoint lives under `/wp-json/fluent-player/v2/`.
+- Anything marked **(Pro)** ships in the separate FluentPlayer Pro plugin, not the free build.
 
 ::: warning Version stability
-Hook names, arguments, and endpoints can change between releases. Test customizations on staging and pin to the plugin version you verified against. The [Developer Changelog](/changelog) tracks developer-facing changes.
+Hook names, arguments, and endpoints can change between releases. Test customizations on staging and pin to the plugin version you built against. The [Developer Changelog](/changelog) tracks developer-facing changes.
 :::
 
 ## Next

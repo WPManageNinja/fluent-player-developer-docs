@@ -1,6 +1,6 @@
 ---
 title: "Access & Gating Hooks"
-description: "The filter that decides whether FluentPlayer media may be viewed at all, the capability behind the authoring REST routes, and the filters for locked / access-denied markup."
+description: "The filter that decides whether FluentPlayer media may be viewed, the capability behind the authoring REST routes, and the filters for locked / access-denied markup."
 ---
 
 # Access & Gating Hooks
@@ -9,16 +9,16 @@ These hooks decide **whether** a viewer may see a media item, **who** may author
 
 ## `fluent_player/can_view_media`
 
-**Type:** filter · **Source:** `app/Models/Media.php:302` · also re-dispatched in Pro at `fluent-player-pro/app/Hooks/Handlers/PlaylistShortcodeHandler.php:292` **(Pro)**
+**Type:** filter · **Source:** `app/Models/Media.php:302`
 
-The plugin's **only real access-control filter**. It lives inside `Media::findVisible()` (`app/Models/Media.php:292-305`), which is the lookup every embed path uses. The default `$visible` comes from `Media::isStatusEmbeddable()` (`:276-283`): `publish` and `private` are embeddable (private is unlisted by design), everything else requires `read_post`.
+The plugin's **only real access-control filter**. It runs inside `Media::findVisible()`, the lookup every embed path uses. The default `$visible` comes from the post-status check: `publish` and `private` are embeddable (private is unlisted by design), everything else requires `read_post`.
 
 **A falsy return blocks access.** `findVisible()` returns `null`, and the caller renders the access-denied curtain instead of the player. This is where you wire a membership plugin, a course-enrolment check, or a per-user paywall.
 
 | Arg | Type | Description |
 |---|---|---|
 | `$visible` | `bool` | Default visibility from the post-status check. |
-| `$media` | `object` | The media record (a `Post` model instance exposing `->ID`, `->post_status`, `->post_title`, `->settings`). |
+| `$media` | `object` | The media record, exposing `->ID`, `->post_status`, `->post_title`, `->settings`. |
 
 ```php
 add_filter('fluent_player/can_view_media', function ($visible, $media) {
@@ -39,14 +39,14 @@ Returning a hard `true` overrides the status check and can expose draft or trash
 :::
 
 ::: tip Pro playlists filter per item
-Pro's playlist shortcode re-dispatches the same filter for every item it renders (`fluent-player-pro/app/Hooks/Handlers/PlaylistShortcodeHandler.php:292`), passing a `WP_Post`. Items that fail are silently skipped from the playlist. Your callback must therefore tolerate both a `Post` model and a `WP_Post` — use `$media->ID` and `$media->post_status`, which both expose.
+Pro's playlist shortcode re-dispatches this filter for every item it renders, passing a `WP_Post`. Items that fail are silently skipped. Your callback must tolerate both a `Post` model and a `WP_Post` — use `$media->ID` and `$media->post_status`, which both expose.
 :::
 
 ## `fluent_player/authoring_capability`
 
 **Type:** filter · **Source:** `app/Helpers/Helper.php:1113`
 
-Filters the capability required to author FluentPlayer content. `Helper::authoringCapability()` is consumed by `MediaPolicy` (`app/Http/Policies/MediaPolicy.php:16`), `LayerPolicy` (`:21`) and `PresetPolicy` (`:21`), which between them gate **22 REST routes** — media, layers, presets and smartcodes.
+Filters the capability required to author FluentPlayer content. It is consumed by `MediaPolicy`, `LayerPolicy` and `PresetPolicy`, which between them gate **22 REST routes** — media, layers, presets and smartcodes.
 
 The default is `edit_others_posts` (Editors and Administrators). It is deliberately **not** `edit_posts` or `upload_files`: those also grant Contributors and Authors, and these routes have no per-object ownership check while covering destructive operations (delete, force-delete, bulk).
 
@@ -54,7 +54,7 @@ Site configuration routes (settings, integrations, migration) stay on `manage_op
 
 | Arg | Type | Description |
 |---|---|---|
-| `$capability` | `string` | Default `'edit_others_posts'`. Cast to string by the caller. |
+| `$capability` | `string` | Default `'edit_others_posts'`. |
 
 ```php
 add_filter('fluent_player/authoring_capability', function ($capability) {
@@ -63,40 +63,32 @@ add_filter('fluent_player/authoring_capability', function ($capability) {
 ```
 
 ::: danger Loosening this widens 22 endpoints at once
-Any capability you return here grants create / update / delete / bulk access to the whole shared media library. Prefer granting a narrow custom capability to the right roles over lowering this to `edit_posts`.
+Any capability you return grants create / update / delete / bulk access to the whole shared media library. Prefer granting a narrow custom capability to the right roles over lowering this to `edit_posts`.
 :::
 
 ## `fluent_player/media_locked_message`
 
-**Type:** filter · **Source:** `app/Services/MediaRenderer.php:329` **and** `app/Services/MediaRenderer.php:359`
+**Type:** filter · **Source:** `app/Services/MediaRenderer.php:329`
 
-Filters the message shown for a password-protected media item. **It fires at two structurally different call sites, and the second one is conditional** — read both traps below before writing a callback.
+Filters the message shown for a password-protected media item.
 
 | Arg | Type | Description |
 |---|---|---|
 | `$message` | `string` | Default message (`This media is password protected.`). |
-| `$mediaId` | `int` | A **post ID**, not necessarily a `fluent_player_media` one — **`0` at the global call site**, the ID passed to `renderLockedForm()` at the per-media call site. See "Do not assume the ID is a media post" below. |
+| `$mediaId` | `int` | A **post ID** — **`0` at the global call site**, the real ID at the per-media call site. |
 
 ::: danger The two call sites are not interchangeable
-`MediaRenderer.php:329` builds `$globalPlayerSettings['locked_message']` — the single, globally-localized string handed to the JS runtime for **any** media on the page. It passes a literal `0` as `$mediaId`.
+The filter fires once while building the **global** locked message handed to the JS runtime for any media on the page — that pass gets a literal `0` as `$mediaId`. It fires again for the server-rendered curtain of a **specific** item, with the real ID.
 
-`MediaRenderer.php:359` runs inside `lockedMarkup()` and passes the **real** `$mediaId` for the server-rendered curtain.
-
-A naive "custom message per video" callback that ignores `$mediaId` will run against the global pass too, and leak one media's message into the string every other player on the page uses. Always guard on `$mediaId`.
+A "custom message per video" callback that ignores `$mediaId` will also run against the global pass, leaking one media's message into the string every other player on the page uses. Always guard on `$mediaId`.
 :::
 
 ::: warning The per-media call site only fires when no message was supplied
-`MediaRenderer.php:359` is wrapped in `if ($message === '')` (`app/Services/MediaRenderer.php:357`). The filter is a **default provider**, not a post-processor: a caller that already has a message skips it entirely.
-
-The free render path calls `renderLockedForm($mediaId)` with no message (`app/Services/MediaRenderer.php:108`), so the filter does run there. But Pro's whole-playlist gate always resolves its own string through `fluent_player/playlist_password_message` first and passes it in (`fluent-player-pro/app/Hooks/Handlers/PlaylistShortcodeHandler.php:113-114`) — so on the playlist path `media_locked_message` **never fires at all**.
-
-To change the wording of a locked *playlist*, hook `fluent_player/playlist_password_message` (filter, 2 args: `$message`, `$playlistId`) instead. The global call site at `:329` is unconditional and always fires.
+It is wrapped in an `if ($message === '')` check, so the filter is a **default provider**, not a post-processor. The free render path supplies no message, so the filter does run there. Pro's whole-playlist gate always resolves its own string first, so on the playlist path `media_locked_message` **never fires** — hook `fluent_player/playlist_password_message` (2 args: `$message`, `$playlistId`) instead.
 :::
 
 ::: danger Do not assume the ID is a media post
-`MediaRenderer::renderLockedForm()` is public and documented in-source as "Reusable by media and the whole-playlist gate" (`app/Services/MediaRenderer.php:344-348`), so the ID it forwards to `lockedMarkup()` is whatever post the caller gated — Pro passes a `fluent_playlist` post ID (`fluent-player-pro/app/Hooks/Handlers/PlaylistShortcodeHandler.php:114`).
-
-In the shipped tree that Pro call supplies a message and therefore skips this filter, but the same is **not** true of [`media_locked_html`](#fluent-player-media-locked-html) below, which does receive playlist IDs today. Either way, never call `Media::find($mediaId)` and dereference the result — for a playlist ID it returns `null`. Check `get_post_type($mediaId)` first, or guard with `isset()`.
+`renderLockedForm()` is shared by the media gate and Pro's whole-playlist gate, so the ID can be a `fluent_playlist` post. Never call `Media::find($mediaId)` and dereference the result — for a playlist ID it returns `null`. Check `get_post_type($mediaId)` first, or guard with `isset()`.
 :::
 
 ```php
@@ -110,17 +102,11 @@ add_filter('fluent_player/media_locked_message', function ($message, $mediaId) {
 }, 10, 2);
 ```
 
-The same guard as a one-liner:
-
-```php
-add_filter('fluent_player/media_locked_message', fn ($msg, $id) => $id ? customFor($id) : $msg, 10, 2);
-```
-
 ## `fluent_player/media_locked_html`
 
 **Type:** filter · **Source:** `app/Services/MediaRenderer.php:376`
 
-Filters the full HTML rendered in place of a locked media item, at the end of `MediaRenderer::lockedMarkup()`.
+Filters the full HTML rendered in place of a locked media item.
 
 | Arg | Type | Description |
 |---|---|---|
@@ -128,9 +114,7 @@ Filters the full HTML rendered in place of a locked media item, at the end of `M
 | `$mediaId` | `int` | The locked post's ID. **Not always a `fluent_player_media` post** — see below. |
 
 ::: danger `$mediaId` may be a playlist ID
-`lockedMarkup()` is reached through the public `MediaRenderer::renderLockedForm()`, which its own docblock describes as "Reusable by media and the whole-playlist gate" (`app/Services/MediaRenderer.php:344-348`). Pro's playlist shortcode calls it with a **`fluent_playlist` post ID** when a whole playlist is password-protected (`fluent-player-pro/app/Hooks/Handlers/PlaylistShortcodeHandler.php:114`), and this filter then fires with that ID.
-
-A callback that does `Media::find($mediaId)->settings` gets `null` back from `find()` and fatals on the property access. Branch on `get_post_type($mediaId)` if the distinction matters to you:
+Pro's playlist shortcode reaches this filter with a **`fluent_playlist` post ID** when a whole playlist is password-protected. A callback that does `Media::find($mediaId)->settings` gets `null` back and fatals on the property access:
 
 ```php
 if (get_post_type($mediaId) !== 'fluent_player_media') {
@@ -140,7 +124,7 @@ if (get_post_type($mediaId) !== 'fluent_player_media') {
 :::
 
 ::: danger Do not replace `$html` — the form is inside it
-`$html` wraps the `<form class="fp-unlock-form">` built at `app/Services/MediaRenderer.php:362-369`: the password input, the submit button, and the `.fp-unlock-error` live region the frontend script writes into. (`:371-373` is the surrounding `.fp-media-locked` / `.fp-unlock-curtain` wrapper the form is nested in.)
+`$html` wraps the `<form class="fp-unlock-form">`: the password input, the submit button, and the `.fp-unlock-error` live region the frontend script writes into.
 
 Returning your own markup instead of `$html` deletes that form, so the media becomes **permanently un-unlockable** — there is no other way for a viewer to submit the password. Append to, prepend to, or wrap `$html`. Never discard it.
 :::
@@ -156,13 +140,13 @@ add_filter('fluent_player/media_locked_html', function ($html, $mediaId) {
 }, 10, 2);
 ```
 
-If you genuinely need to render a login wall with no password path, gate the media with [`fluent_player/can_view_media`](#fluent-player-can-view-media) instead — that produces an access-denied curtain, which is not supposed to be unlockable.
+If you need a login wall with no password path, gate the media with [`fluent_player/can_view_media`](#fluent-player-can-view-media) instead — that produces an access-denied curtain, which is not supposed to be unlockable.
 
 ## `fluent_player/access_denied_message`
 
 **Type:** filter · **Source:** `app/Models/Media.php:344`
 
-Filters the message shown when a viewer is not allowed to access a media item. Fires inside `Media::getAccessDeniedCurtain()`, which returns an empty string (and never reaches this filter) when the media is missing, public, private, or readable by the current user.
+Filters the message shown when a viewer is not allowed to access a media item. It is not reached when the media is missing, public, private, or readable by the current user.
 
 The default is `You do not have permission to view this video.` when logged in, `Please log in to view this video.` otherwise.
 
@@ -204,28 +188,28 @@ add_filter('fluent_player/access_denied_html', function ($html, $id, $post) {
 
 ## Three inverted defaults
 
-Discoverability and consent. The next three filters all default to a value that is the *opposite* of what their names suggest, or are consumed through a negation. Each one has a real consequence if you get the polarity backwards, so read the direction of travel before you write the callback.
+The next three filters all default to a value that is the *opposite* of what their names suggest, or are consumed through a negation. Read the direction of travel before you write the callback.
 
 ### `fluent_player/media_discoverable`
 
 **Type:** filter · **Source:** `app/Hooks/Handlers/FluentPlayerMediaCPT.php:107` · **Args:** 1
 
-The **master discoverability switch** for the dedicated `fluent_player_media` pages. Its default is **`false`**, which is the *locked-down* state: dedicated media pages are unlisted — playable by direct URL, but kept out of sitemaps and served `noindex`.
+The **master discoverability switch** for dedicated `fluent_player_media` pages. Its default is **`false`** — the *locked-down* state: dedicated media pages are unlisted, playable by direct URL but kept out of sitemaps and served `noindex`.
 
 | Arg | Type | Description |
 |---|---|---|
-| `$discoverable` | `bool` | Default **`false`**. No media ID is passed — this is a **site-wide** switch, not per-item. |
+| `$discoverable` | `bool` | Default **`false`**. No media ID is passed — this is a **site-wide** switch. |
 
-`FluentPlayerMediaCPT::isDiscoverable()` is read at three places, and **returning `true` relaxes all three at once**:
+Returning `true` relaxes all three consumers at once:
 
 | Consumer | With the `false` default | If you return `true` |
 |---|---|---|
-| `noindexDedicatedPage()` (`:113-129`) | `noindex, nofollow` added to `wp_robots` | The whole noindex branch is skipped — pages become indexable |
-| `excludeFromSitemap()` (`:131-138`) | CPT `unset()` from WP core sitemaps | CPT is left in the sitemap |
-| `excludeFromSeoPluginSitemap()` (`:140-146`) | Returns `true` (excluded) for Yoast and Rank Math | Falls through — SEO plugins index the archive |
+| `wp_robots` | `noindex, nofollow` added | Pages become indexable |
+| WP core sitemaps | CPT removed | CPT left in the sitemap |
+| Yoast / Rank Math sitemaps | Excluded | SEO plugins index the archive |
 
 ::: danger `true` exposes every dedicated media page at once
-This is the one filter here where the "positive"-sounding return is the permissive one. Returning `true` opts your whole media library into video SEO: archives, sitemaps and search indexing. That is a legitimate choice — but if any of your media is unlisted-by-URL only (`private` status is embeddable by design, see [`can_view_media`](#fluent-player-can-view-media)), flipping this switch publishes it to crawlers. It is site-wide; there is no per-media escape hatch on this hook.
+This is the one filter here where the "positive"-sounding return is the permissive one. If any of your media is unlisted-by-URL only (`private` status is embeddable by design), flipping this switch publishes it to crawlers. There is no per-media escape hatch on this hook.
 :::
 
 ```php
@@ -244,7 +228,7 @@ Per-media override of the `noindex` robots directive on a dedicated media page. 
 | Arg | Type | Description |
 |---|---|---|
 | `$noindex` | `bool` | Default **`true`** (do add `noindex`). |
-| `$postId` | `int` | The media post, from `get_the_ID()`. |
+| `$postId` | `int` | The media post ID. |
 
 ::: danger The default is `true` and it is consumed through a negation
 The call site is:
@@ -255,10 +239,10 @@ if (!apply_filters('fluent_player/media_page_noindex', true, get_the_ID())) {
 }
 ```
 
-So **returning `false` is what makes the page indexable**, and returning `true` (or doing nothing) keeps it hidden. Read it as `$shouldNoindex`, not as a permission flag. A callback that returns `false` "to be safe" achieves the opposite of safe.
+So **returning `false` is what makes the page indexable**, and returning `true` (or doing nothing) keeps it hidden. Read it as `$shouldNoindex`, not as a permission flag.
 :::
 
-It only runs after two earlier gates in `noindexDedicatedPage()` (`app/Hooks/Handlers/FluentPlayerMediaCPT.php:113-122`): the request must be `is_singular('fluent_player_media')`, and `media_discoverable` must still be `false`. If you already returned `true` from `media_discoverable`, this filter never fires — the site-wide switch short-circuits first.
+It only runs on `is_singular('fluent_player_media')` requests where `media_discoverable` is still `false`. If you already returned `true` from `media_discoverable`, this filter never fires.
 
 ```php
 // Publish just the free preview lessons; leave everything else noindexed.
@@ -275,31 +259,20 @@ add_filter('fluent_player/media_page_noindex', function ($noindex, $postId) {
 
 **Type:** filter · **Source:** `app/Hooks/Handlers/AbstractBehaviorHandler.php:46` · **Args:** 2
 
-A per-visitor **consent veto** over all FluentCRM behavior reporting — both the automation triggers and the CRM timeline. The default is **`true`** (report), and it is consumed through a negation at both call sites, so **returning `false` is what disables reporting**.
+A per-visitor **consent veto** over all FluentCRM behavior reporting — both automation triggers and the CRM timeline. The default is **`true`** (report), and it is consumed through a negation, so **returning `false` is what disables reporting**.
 
 | Arg | Type | Description |
 |---|---|---|
-| `$canReport` | `bool` | Default **`true`**. Cast to `bool` by the caller. |
-| `$context` | `array` | Exactly three keys — see below. |
+| `$canReport` | `bool` | Default **`true`**. |
+| `$context` | `array` | `user_id` (`0` when logged out), `has_contact` (bool), `ip` (string). |
 
-| Context key | Type | Value |
-|---|---|---|
-| `user_id` | `int` | `get_current_user_id()` — `0` for a logged-out visitor. |
-| `has_contact` | `bool` | Whether the visitor resolves to a FluentCRM contact (`app/Integrations/FluentCrm/Identity.php:50-53`). |
-| `ip` | `string` | The visitor IP — **empty at the print-time call site**, see the caution below. |
-
-The filter is read at two points, and a `false` return stops reporting at both:
-
-| Call site | Effect of `false` |
-|---|---|
-| `app/Hooks/Handlers/AbstractBehaviorHandler.php:100` | The AJAX request is rejected with `403` before any state is written. Called as `canReport($ip)`, so `$context['ip']` is populated. |
-| `app/Integrations/FluentCrm/FluentCrmBehaviorModule.php:133` | Print-time veto — the `crm_behavior` client config is never emitted, so the browser reporters never attach at all. Called as `canReport()` with **no argument**, so `$context['ip']` is `''`. |
+A `false` return stops reporting at both call sites: the AJAX request is rejected with `403` before any state is written, and the `crm_behavior` client config is never emitted, so the browser reporters never attach.
 
 ::: warning Do not key your consent decision on `$context['ip']` alone
-The print-time call passes no IP, so `$context['ip']` is `''` there while being a real address at the AJAX call. A callback that reads only the IP will make two different decisions for the same visitor in the same page view — allowing the reporters to attach and then rejecting their requests, or vice versa. Key on `user_id` / a consent cookie / your consent plugin's own API instead, and treat `ip` as supplementary.
+The print-time call passes no IP, so `$context['ip']` is `''` there while being a real address at the AJAX call. A callback that reads only the IP will make two different decisions for the same visitor in the same page view. Key on `user_id`, a consent cookie, or your consent plugin's API instead, and treat `ip` as supplementary.
 :::
 
-The whole behavior surface is FluentCRM-gated: `AbstractBehaviorHandler::register()` returns early unless `FLUENTCRM` is defined (`app/Hooks/Handlers/AbstractBehaviorHandler.php:31-33`), so on a site without FluentCRM this filter never fires.
+The whole behavior surface is FluentCRM-gated — on a site without FluentCRM this filter never fires.
 
 ```php
 add_filter('fluent_player/behavior_can_report', function ($canReport, $context) {
